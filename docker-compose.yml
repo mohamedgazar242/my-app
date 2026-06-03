@@ -1,0 +1,56 @@
+version: '3.9'
+
+services:
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    ports:
+      - "3000:3000"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASSWORD=secret
+      - DB_NAME=myapp
+    depends_on:
+      db:
+        condition: service_healthy   # ← انتظر لحد ما الـ DB تكون جاهزة
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=secret
+      - POSTGRES_DB=myapp
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:                              # ← تحقق إن الـ DB جاهزة فعلاً
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s    # كل 5 ثواني جرب
+      timeout: 5s     # انتظر 5 ثواني
+      retries: 5      # جرب 5 مرات
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  pgdata:
